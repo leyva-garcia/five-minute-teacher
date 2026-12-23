@@ -1,0 +1,125 @@
+:root {
+  --cover: #20409a;
+  --ink: #17255a;
+  --soft: #51608f;
+  --page: #ffffff;
+  --rule: #c9d8f2;
+  --pen: #cc1c2b;
+  --pencil: #ffc629;
+  --hand: "Playwrite CU", "Segoe Script", cursive;
+  color-scheme: light;
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--page); -webkit-text-size-adjust: 100%; }
+body {
+  font: 400 1.0625rem/1.5 "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--page);
+}
+body.cover { background: var(--cover); }
+main {
+  max-width: 34rem;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: calc(1.25rem + env(safe-area-inset-top)) 1.25rem calc(2rem + env(safe-area-inset-bottom));
+}
+h1 { font-size: 1.9rem; line-height: 1.15; font-weight: 800; letter-spacing: -.015em; text-wrap: balance; }
+h1:focus { outline: none; box-shadow: none; }
+h2 { font-size: 1.2rem; line-height: 1.3; font-weight: 800; margin-bottom: .5rem; }
+section { margin-top: 2.25rem; }
+.soft { color: var(--soft); }
+.gap { margin-top: .75rem; }
+
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--pencil); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ink); }
+.btn {
+  display: block; width: 100%; min-height: 3.25rem; padding: .7rem 1.25rem;
+  border: 0; border-radius: 4px; background: var(--cover); color: #fff; font-weight: 600;
+}
+.btn:disabled { opacity: .55; cursor: default; }
+.btn.yellow { background: var(--pencil); color: var(--ink); }
+.btn.plain { background: none; color: var(--cover); border: 2px solid var(--cover); }
+.link {
+  min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--cover);
+  font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
+}
+.row { display: flex; gap: .75rem; align-items: center; }
+.row > .link { flex: none; }
+.between { justify-content: space-between; }
+input[type=text], select {
+  width: 100%; min-height: 3rem; padding: .4rem .1rem; font-size: 1.0625rem;
+  border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; background: transparent;
+}
+
+/* The notebook cover: setup is filling in the label on the front */
+.cover main { display: flex; flex-direction: column; }
+.cover .brand { color: #fff; margin: 1.5rem 0 1.75rem; }
+.cover .brand h1 { font-size: clamp(2.8rem, 14vw, 4rem); line-height: .95; letter-spacing: -.035em; }
+.cover .brand p { margin-top: .9rem; font-size: 1.15rem; max-width: 22rem; }
+.label { background: var(--page); padding: 1.25rem; border-radius: 4px; }
+.label label, .label legend { display: block; font-weight: 600; margin-top: 1.1rem; }
+.label fieldset { border: 0; padding: 0; }
+.label fieldset legend { margin-top: 0; }
+.label .btn { margin-top: 1.5rem; }
+.pick { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .5rem; }
+.pick label { margin: 0; position: relative; }
+.pick input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.pick span {
+  display: grid; place-items: center; min-height: 3.5rem; padding: .5rem; text-align: center;
+  line-height: 1.25; border: 2px solid var(--rule); border-radius: 4px;
+}
+.pick input:checked + span { background: var(--cover); border-color: var(--cover); color: #fff; }
+.pick input:focus-visible + span { outline: 3px solid var(--pencil); outline-offset: 2px; }
+
+/* The five minutes: one bar per minute, emptying */
+.clock { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: .5rem 0 1.75rem; }
+.clock i { height: 8px; background: var(--rule); overflow: hidden; }
+.clock i::before { content: ""; display: block; height: 100%; width: calc(var(--left, 0) * 100%); background: var(--cover); }
+.time { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* The inside page: ruled paper with a red margin */
+.source { font-size: 1.35rem; line-height: 1.4; font-weight: 600; margin: .75rem 0 1.25rem; }
+.paper {
+  --line: 2.5rem;
+  display: block; width: 100%; padding: 0 .5rem 0 2.75rem; font-size: 1.2rem; line-height: var(--line);
+  border: 0; border-top: 1px solid var(--rule); border-radius: 0;
+  background:
+    linear-gradient(90deg, transparent 2.1rem, #eea7ad 2.1rem calc(2.1rem + 2px), transparent 0) local,
+    repeating-linear-gradient(transparent 0 calc(var(--line) - 1px), var(--rule) calc(var(--line) - 1px) var(--line)) local,
+    var(--page);
+}
+textarea.paper { resize: none; height: calc(var(--line) * 3 + 1px); }
+textarea.short { height: calc(var(--line) * 2 + 1px); }
+
+/* The teacher's red pen */
+.marked { --line: 4.25rem; background-position: 0 0, 0 -1.2rem, 0 0; }
+.fix { display: inline-block; position: relative; vertical-align: baseline; text-align: center; }
+.fix ins {
+  position: absolute; left: 50%; top: .55rem; transform: translateX(-50%) rotate(-2deg);
+  white-space: nowrap; text-decoration: none; font: 400 1rem/1 var(--hand); color: var(--pen);
+}
+/* Invisible copy of the correction, so it never overlaps the next word */
+.fix .room { display: block; height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; font: 400 1rem/1 var(--hand); padding: 0 .3rem; }
+.fix del { text-decoration: line-through; text-decoration-color: var(--pen); text-decoration-thickness: 3px; }
+.fix .caret { color: var(--pen); font-weight: 800; }
+.verdict { display: flex; align-items: center; gap: .75rem; }
+.tick { width: 2.5rem; height: 2.5rem; flex: none; fill: none; stroke: var(--pen); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.tick path { stroke-dasharray: 60; animation: draw .35s ease-out; }
+@keyframes draw { from { stroke-dashoffset: 60; } }
+.right { font-size: 1.2rem; font-weight: 600; margin-top: 1rem; }
+.why { margin-top: .75rem; }
+
+.lines { list-style: none; padding: 0; }
+.lines li { padding: .8rem 0; border-top: 1px solid var(--rule); }
+.lines li:last-child { border-bottom: 1px solid var(--rule); }
+.lines s { text-decoration-color: var(--pen); text-decoration-thickness: 2px; color: var(--soft); }
+.lines b { display: block; font-weight: 600; }
+
+#toast {
+  position: fixed; left: 50%; bottom: calc(1.25rem + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: max-content; max-width: calc(100vw - 2.5rem); padding: .75rem 1rem; border-radius: 4px;
+  background: var(--ink); color: #fff; visibility: hidden;
+}
+#toast.show { visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .tick path { animation: none; } }
