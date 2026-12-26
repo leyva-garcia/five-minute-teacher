@@ -1,5 +1,5 @@
 // Asks the REAL AI for 4 lessons and 2 explanations, and shows them, so a teacher can
-// judge the quality. It uses a little OpenAI credit: 6 requests each time.
+// judge the quality. It uses a little OpenAI credit: 10 requests each time.
 //
 //   npm run try-ai
 //

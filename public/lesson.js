@@ -35,7 +35,7 @@ const onlyAddsAtEnd = (longer, sentence) => simplify(longer).startsWith(`${simpl
 
 // The AI can make mistakes, so keep only complete phrases, and drop a "mistake to fix"
 // that is not really one. "lang" is the language being learned.
-export function cleanItems(raw, lang) {
+export function cleanItems(raw, lang, max = 5) {
   const text = (x, max) => (typeof x === 'string' && x.trim().length <= max ? x.trim() : '');
   const items = [];
   for (const x of Array.isArray(raw) ? raw : []) {
@@ -52,8 +52,23 @@ export function cleanItems(raw, lang) {
     if (tip) item.tip = { [lang]: tip };
     items.push(item);
   }
-  return items.slice(0, 5);
+  return items.slice(0, max);
 }
+
+// A second AI request reads every sentence without knowing which ones are meant to be
+// mistakes. These are the sentences to send...
+export const sentencesToCheck = (items, lang) => items.flatMap(x =>
+  [x.es, x.en, ...x.also[lang], ...(x.fix ? [x.fix[lang]] : [])]);
+
+// ...and this uses the verdict. isCorrect(sentence) is true, false, or undefined when the
+// AI did not answer. A phrase needs two correct sentences, and a mistake must be wrong.
+export const keepChecked = (items, lang, isCorrect) => items
+  .filter(x => isCorrect(x.es) === true && isCorrect(x.en) === true)
+  .map(({ fix, ...x }) => ({
+    ...x,
+    also: { [lang]: x.also[lang].filter(o => isCorrect(o) === true) },
+    ...(fix && isCorrect(fix[lang]) === false && { fix }),
+  }));
 
 // A saved AI lesson in the same shape as the others, so it uses the same questions
 export function personalLesson({ id, level, interests, question, items }, lang) {

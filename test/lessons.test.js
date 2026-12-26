@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   LEVELS, LESSONS, ALL_WORDS, checkAnswer, pieces, isSentence, buildLesson, buildReview,
   makeOptions, recordAnswer, isLearned, pickReview, cleanItems, personalLesson,
+  keepChecked,
 } from '../public/lesson.js';
 import handler from '../api/coach.js';
 
@@ -100,6 +101,21 @@ test('bad "mistakes" that the real AI wrote are dropped, and good ones stay', ()
   assert.deepEqual(both.also.es, ['Si pudiese descansar más, llegaría con más energía.']);
 });
 
+test('the second check removes wrong sentences that the real AI wrote', () => {
+  const items = cleanItems([
+    { es: 'Quiero que mi equipo gana el domingo.', en: 'I want my team to win on Sunday.', also: [], fix: 'Quiero que mi equipo gane el domingo.' },
+    { es: 'Estoy cansado después del fútbol.', en: "I'm tired after football.", also: ['Siento cansado después del fútbol.', 'Me siento cansado después del fútbol.'], fix: 'Soy cansado después del fútbol.' },
+    { es: 'Trabajo aunque el turno sea agotador.', en: 'I work even if the shift is exhausting.', also: [], fix: 'Trabajo aunque el turno es agotador.' },
+    { es: 'Cocino pasta los lunes.', en: 'I cook pasta on Mondays.', also: [] },
+  ], 'es');
+  const wrong = ['Quiero que mi equipo gana el domingo.', 'Siento cansado después del fútbol.', 'Soy cansado después del fútbol.'];
+  const kept = keepChecked(items, 'es', x => (x.startsWith('Cocino') ? undefined : !wrong.includes(x)));
+  assert.deepEqual(kept.map(x => x.es), ['Estoy cansado después del fútbol.', 'Trabajo aunque el turno sea agotador.']);
+  assert.equal(kept[0].fix.es, 'Soy cansado después del fútbol.');
+  assert.deepEqual(kept[0].also.es, ['Me siento cansado después del fútbol.']);
+  assert.equal(kept[1].fix, undefined, 'a correct sentence is not a mistake to fix');
+});
+
 test('the server explains and makes lessons, with limits', async () => {
   const sent = [];
   let text = 'One. Two. Three.';
@@ -132,15 +148,20 @@ test('the server explains and makes lessons, with limits', async () => {
   assert.equal((await call({ action: 'lesson', level: 'advanced', interests: ' ' })).status, 400);
   assert.equal(sent.length, count);
   globalThis.fetch = async (url, o) => {
-    sent.push(JSON.parse(o.body));
-    const items = ['Uno', 'Dos', 'Tres'].map(x => ({ es: `${x} es mi número.`, en: `${x} is my number.`, also: [], fix: '', tip: 'x' }));
+    const body = JSON.parse(o.body);
+    sent.push(body);
+    if (body.response_format.json_schema.name === 'review') {
+      const results = JSON.parse(body.messages[1].content).map(x => ({ number: x.number, correct: !x.sentence.startsWith('Mal') }));
+      return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ results }) } }] }) };
+    }
+    const items = ['Mal', 'Uno', 'Dos', 'Tres'].map(x => ({ es: `${x} es mi número.`, en: `${x} is my number.`, also: [], fix: '', tip: 'x' }));
     return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ items, question: 'Why?' }) } }] }) };
   };
   const lesson = { action: 'lesson', learning: 'en', level: 'advanced', interests: 'football' };
   const made = await call(lesson);
   assert.equal(made.status, 200);
   assert.equal(made.body.items.length, 3);
-  assert.equal(JSON.parse(sent.at(-1).messages[1].content).interests, 'football');
+  assert.equal(JSON.parse(sent.at(-2).messages[1].content).interests, 'football');
   for (let i = 0; i < 4; i++) await call(lesson);
   assert.equal((await call(lesson)).status, 429, 'the sixth lesson in a day is refused');
   globalThis.fetch = real;
