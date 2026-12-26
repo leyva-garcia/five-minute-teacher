@@ -43,12 +43,23 @@ const DIFFICULTY = {
   intermediate: 'Useful everyday sentences of 4 to 9 words: past, future, comparisons, simple conditions.',
   advanced: 'Natural sentences of 6 to 12 words: idioms, phrasal verbs, subjunctive or conditionals, precise vocabulary.',
 };
-// Real mistakes for the AI to choose from, by language being learned
+// Real mistakes for the AI to choose from, by level and language being learned.
+// Only mistakes that are always wrong: "aunque es" and "aunque sea" are both correct.
 const MISTAKES = {
-  en: 'missing -s with he/she/it, "to" after make or can, missing "to" after want or need, present perfect with "yesterday", ' +
-    '"will" after if or when, "more" with a short adjective, wrong preposition, missing "it" or "do", infinitive instead of -ing',
-  es: 'ser instead of estar, wrong gender or plural, indicative instead of subjunctive, conditional after si, ' +
-    'missing personal "a", por instead of para, -ando/-iendo instead of infinitive, "más" with mejor, missing "me" or "se"',
+  intermediate: {
+    en: 'missing -s with he/she/it, "to" after make or can, missing "to" after want or need, present perfect with "yesterday", ' +
+      '"will" after if or when, "more" with a short adjective, wrong preposition, missing "it" or "do", infinitive instead of -ing',
+    es: 'ser instead of estar, wrong gender or plural, conditional after si, missing personal "a", por instead of para, ' +
+      '-ando/-iendo instead of infinitive, "más" with mejor, missing "me" or "se", indicative after "quiero que"',
+  },
+  advanced: {
+    en: '"would have" after if, infinitive after "look forward to", "worth" or "be used to", "suggest me to", "despite of", ' +
+      '"must had" instead of "must have", normal word order after "not only" or "never" at the start, "will" after "as soon as" or "unless", ' +
+      '"make to do", "explain me", wrong preposition after an adjective or phrasal verb',
+    es: 'conditional after si, indicative after "para que", "no creo que", "antes de que", "es importante que" or "ojalá", ' +
+      'indicative after "cuando" about the future, missing "de" in "darse cuenta de" or "a pesar de", "pero" instead of "sino", ' +
+      '"que su" instead of "cuyo", missing "se" in "se me olvidó"',
+  },
 };
 const text = (v, max) => (typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, max);
 
@@ -103,10 +114,11 @@ export default async function handler(req, res) {
         `Write exactly 5 different sentences about the interests. ${DIFFICULTY[b.level]} ` +
         'Use I, we, he, she or they, as a person talking about their own life. ' +
         'es: the sentence in natural Latin American Spanish. en: the same sentence in natural American English. ' +
-        `also: 0 to 3 other ways to say exactly the same in ${target}, with perfect grammar and nothing added. Never put a mistake here. ` +
-        `rule: for exactly 3 of the 5, one mistake that fits the sentence, from this list: ${MISTAKES[learning]}. For the others "". ` +
+        `also: 1 to 3 other ways a student could correctly translate the same sentence into ${target}: always at least 1, with perfect grammar and nothing added. Never put a mistake here. ` +
+        `rule: for exactly 3 of the 5, one mistake that fits the sentence, from this list: ${MISTAKES[b.level][learning]}. For the others "". ` +
+        'Write those 3 sentences so that they need the grammar of the rule, and use 3 different rules. ' +
         `fix: the ${target} sentence broken with that mistake, changing only 1 or 2 words. ` +
-        'It must be impossible in correct grammar. Never add information. For the others "". ' +
+        'It must be impossible in correct grammar. Never add information, and never make the mistake after "aunque". For the others "". ' +
         `tip: one plain sentence in ${native}, under 15 words, about the ${target} sentence. ` +
         `question: one friendly question in ${target} about the interests. Do not repeat sentences from "avoid".`,
         { interests, avoid }, { effort: 'low', seconds: 45 });
