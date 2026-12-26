@@ -109,11 +109,21 @@ test('the second check removes wrong sentences that the real AI wrote', () => {
     { es: 'Cocino pasta los lunes.', en: 'I cook pasta on Mondays.', also: [] },
   ], 'es');
   const wrong = ['Quiero que mi equipo gana el domingo.', 'Siento cansado después del fútbol.', 'Soy cansado después del fútbol.'];
-  const kept = keepChecked(items, 'es', x => (x.startsWith('Cocino') ? undefined : !wrong.includes(x)));
+  const kept = keepChecked(items, 'es', x => (x.startsWith('Cocino') ? undefined : !wrong.includes(x)), () => true);
   assert.deepEqual(kept.map(x => x.es), ['Estoy cansado después del fútbol.', 'Trabajo aunque el turno sea agotador.']);
   assert.equal(kept[0].fix.es, 'Soy cansado después del fútbol.');
   assert.deepEqual(kept[0].also.es, ['Me siento cansado después del fútbol.']);
   assert.equal(kept[1].fix, undefined, 'a correct sentence is not a mistake to fix');
+});
+
+test('the second check removes translations with another meaning', () => {
+  const items = cleanItems([
+    { es: 'Debimos haber probado la plataforma.', en: 'We must have tested the platform.', also: ['We should have tested the platform.'], fix: 'We must had tested the platform.' },
+    { es: 'Ella canta bien.', en: 'She sings well.', also: ['She sings nicely.', 'She sang well.'], fix: 'She sing well.' },
+  ], 'en');
+  const different = ['We must have tested the platform.', 'She sang well.'];
+  const kept = keepChecked(items, 'en', x => !/must had|She sing /.test(x), x => !different.includes(x));
+  assert.deepEqual(kept, [{ es: 'Ella canta bien.', en: 'She sings well.', also: { en: ['She sings nicely.'] }, fix: { en: 'She sing well.' } }]);
 });
 
 test('the server explains and makes lessons, with limits', async () => {
@@ -151,10 +161,12 @@ test('the server explains and makes lessons, with limits', async () => {
     const body = JSON.parse(o.body);
     sent.push(body);
     if (body.response_format.json_schema.name === 'review') {
-      const results = JSON.parse(body.messages[1].content).map(x => ({ number: x.number, correct: !x.sentence.startsWith('Mal') }));
-      return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ results }) } }] }) };
+      const { sentences, pairs } = JSON.parse(body.messages[1].content);
+      const results = sentences.map(x => ({ number: x.number, correct: !x.sentence.startsWith('Mal') }));
+      const meanings = pairs.map(x => ({ number: x.number, same: !x.sentence.startsWith('Otro') }));
+      return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ results, meanings }) } }] }) };
     }
-    const items = ['Mal', 'Uno', 'Dos', 'Tres'].map(x => ({ es: `${x} es mi número.`, en: `${x} is my number.`, also: [], fix: '', tip: 'x' }));
+    const items = ['Mal', 'Otro', 'Uno', 'Dos', 'Tres'].map(x => ({ es: `${x} es mi número.`, en: `${x} is my number.`, also: [], fix: '', tip: 'x' }));
     return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ items, question: 'Why?' }) } }] }) };
   };
   const lesson = { action: 'lesson', learning: 'en', level: 'advanced', interests: 'football' };

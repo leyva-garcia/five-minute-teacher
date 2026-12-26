@@ -60,13 +60,20 @@ export function cleanItems(raw, lang, max = 5) {
 export const sentencesToCheck = (items, lang) => items.flatMap(x =>
   [x.es, x.en, ...x.also[lang], ...(x.fix ? [x.fix[lang]] : [])]);
 
-// ...and this uses the verdict. isCorrect(sentence) is true, false, or undefined when the
-// AI did not answer. A phrase needs two correct sentences, and a mistake must be wrong.
-export const keepChecked = (items, lang, isCorrect) => items
-  .filter(x => isCorrect(x.es) === true && isCorrect(x.en) === true)
-  .map(({ fix, ...x }) => ({
+// ...and the pairs that should mean the same: [sentence, its translation]. The mistakes
+// are here too, so that a missing sentence does not show the AI which ones they are.
+export const pairsToCheck = (items, lang) => items.flatMap(x =>
+  [x[lang], ...x.also[lang], ...(x.fix ? [x.fix[lang]] : [])].map(o => [o, x[lang === 'es' ? 'en' : 'es']]));
+
+// This uses the verdict. isCorrect(sentence) and sameMeaning(sentence, translation) are true,
+// false, or undefined when the AI did not answer. A phrase needs two correct sentences
+// that mean the same, and a mistake must be wrong.
+export const keepChecked = (items, lang, isCorrect, sameMeaning) => items
+  .map(x => ({ ...x, same: o => sameMeaning(o, x[lang === 'es' ? 'en' : 'es']) === true }))
+  .filter(x => isCorrect(x.es) === true && isCorrect(x.en) === true && x.same(x[lang]))
+  .map(({ fix, same, ...x }) => ({
     ...x,
-    also: { [lang]: x.also[lang].filter(o => isCorrect(o) === true) },
+    also: { [lang]: x.also[lang].filter(o => isCorrect(o) === true && same(o)) },
     ...(fix && isCorrect(fix[lang]) === false && { fix }),
   }));
 
