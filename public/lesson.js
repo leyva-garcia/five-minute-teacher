@@ -29,8 +29,12 @@ export const ALL_WORDS = LESSONS.flatMap(lesson => lesson.words);
 
 export const PERSONAL_LEVELS = ['intermediate', 'advanced'];
 
+// "We won yesterday" and "We won": words added at the end are extra information, not
+// a grammar mistake. The AI often confuses the two.
+const onlyAddsAtEnd = (longer, sentence) => simplify(longer).startsWith(`${simplify(sentence)} `);
+
 // The AI can make mistakes, so keep only complete phrases, and drop a "mistake to fix"
-// that is really a correct answer. "lang" is the language being learned.
+// that is not really one. "lang" is the language being learned.
 export function cleanItems(raw, lang) {
   const text = (x, max) => (typeof x === 'string' && x.trim().length <= max ? x.trim() : '');
   const items = [];
@@ -39,7 +43,12 @@ export function cleanItems(raw, lang) {
     if (!es || !en || items.some(o => o.es === es || o.en === en)) continue;
     const item = { es, en, also: { [lang]: (Array.isArray(x.also) ? x.also : []).map(o => text(o, 120)).filter(Boolean) } };
     const fix = text(x.fix, 120), tip = text(x.tip, 200);
-    if (fix && checkAnswer(fix, { ...item, level: 'advanced' }, lang) === 'compare') item.fix = { [lang]: fix };
+    // The same sentence cannot be both a mistake and a correct answer: trust neither
+    const twice = o => simplify(o) === simplify(fix);
+    const unsure = fix && item.also[lang].some(twice);
+    if (unsure) item.also[lang] = item.also[lang].filter(o => !twice(o));
+    if (fix && !unsure && !onlyAddsAtEnd(fix, item[lang])
+      && checkAnswer(fix, { ...item, level: 'advanced' }, lang) === 'compare') item.fix = { [lang]: fix };
     if (tip) item.tip = { [lang]: tip };
     items.push(item);
   }

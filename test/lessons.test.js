@@ -81,6 +81,25 @@ test('an AI lesson works like the others, and bad phrases are dropped', () => {
   assert.equal(pickReview(progress, 5, 'intermediate', null, [lesson]).length, 0);
 });
 
+test('bad "mistakes" that the real AI wrote are dropped, and good ones stay', () => {
+  const clean = (lang, answer, fix, also = []) => cleanItems([{ es: 'Hola a todos.', en: 'Hello everybody.', [lang]: answer, fix, also }], lang)[0];
+  for (const [lang, answer, fix] of [
+    ['en', 'Although the investment seemed risky, the team went ahead.', 'Although the investment seemed risky, the team went ahead with it.'],
+    ['en', 'You visited a museum during the trip.', 'You visited a museum during the trip yesterday.'],
+    ['es', 'Preparaste la cena antes del partido.', 'Preparaste la cena antes del partido pasado.'],
+  ]) assert.equal(clean(lang, answer, fix).fix, undefined, fix);
+  for (const [lang, answer, fix] of [
+    ['en', 'The update made the app run more smoothly.', 'The update made the app to run more smoothly.'],
+    ['en', 'You prefer traveling by train to traveling by bus.', 'You prefer traveling by train than by bus.'],
+    ['es', 'Cocinas mejor que yo.', 'Cocinas más mejor que yo.'],
+  ]) assert.equal(clean(lang, answer, fix).fix[lang], fix);
+  // The AI also listed this mistake as a correct answer
+  const both = clean('es', 'Si pudiera descansar más, llegaría con más energía.', 'Si podría descansar más, llegaría con más energía.',
+    ['Si podría descansar más, llegaría con más energía.', 'Si pudiese descansar más, llegaría con más energía.']);
+  assert.equal(both.fix, undefined);
+  assert.deepEqual(both.also.es, ['Si pudiese descansar más, llegaría con más energía.']);
+});
+
 test('the server explains and makes lessons, with limits', async () => {
   const sent = [];
   let text = 'One. Two. Three.';
