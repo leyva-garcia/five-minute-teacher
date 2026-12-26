@@ -1,18 +1,18 @@
-'use strict';
+import { setup, drawLessons } from './starter.js';
 
 /* ---------- Words on screen, in the student's own language ---------- */
 const WORDS = {
   es: {
     tagline: 'Practica con IA. Un profesor de verdad te corrige.',
     want: 'Quiero practicar', en: 'Inglés', es: 'Español', name: 'Tu nombre', level: 'Tu nivel',
-    beginner: 'Principiante', intermediate: 'Intermedio', advanced: 'Avanzado',
+    absolute: 'Principiante absoluto', beginner: 'Principiante', intermediate: 'Intermedio', advanced: 'Avanzado',
     topic: '¿De qué te gusta hablar?', topicHint: 'Mi trabajo, fútbol, viajes', open: 'Abrir mi cuaderno',
     hello: n => `Hola, ${n}`, intro: 'Cinco ejercicios en cinco minutos. Después le mandas tus dudas a tu profesor.',
+    introWords: 'Aprende pocas palabras a la vez, con dibujos y sonido.',
     start: 'Empezar mis cinco minutos', preparing: 'Preparando tus ejercicios…',
     again: 'Para repasar', againHint: 'Estos vuelven en tu próxima práctica hasta que te salgan bien.',
     askTitle: t => `Pregúntale a ${t || 'tu profesor'}`, askHint: '¿Qué te confunde?',
-    codeTitle: 'Código de clase', codeText: 'Tu profesor te lo da. Activa ejercicios sobre tu tema y correcciones con IA. Tus respuestas se envían a OpenAI para corregirlas.',
-    codeSave: 'Activar', codeOn: 'Los ejercicios con IA están activos.', codeBad: 'Ese código no es correcto. Pídeselo a tu profesor.',
+    aiNote: 'Los ejercicios y las correcciones usan IA. Tu tema y tus respuestas se envían a OpenAI.',
     edit: 'Cambiar mis datos', install: 'Instalar en el teléfono', ios: 'Para instalarla: toca Compartir y luego "Agregar a inicio".',
     of: (a, b) => `${a} de ${b}`, stop: 'Terminar',
     fix: 'Corrige el error', say: 'Dilo en inglés', openQ: 'Responde con una o dos frases',
@@ -29,14 +29,14 @@ const WORDS = {
   en: {
     tagline: 'Practice with AI. Get coached by a real teacher.',
     want: 'I want to practice', en: 'English', es: 'Spanish', name: 'Your name', level: 'Your level',
-    beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced',
+    absolute: 'Absolute beginner', beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced',
     topic: 'What do you like talking about?', topicHint: 'My job, football, travel', open: 'Open my notebook',
     hello: n => `Hi, ${n}`, intro: 'Five exercises in five minutes. Then you send your doubts to your teacher.',
+    introWords: 'Learn a few words at a time, with pictures and sound.',
     start: 'Start my five minutes', preparing: 'Preparing your exercises…',
     again: 'To practice again', againHint: 'These come back in your next practice until you get them right.',
     askTitle: t => `Ask ${t || 'your teacher'}`, askHint: 'What confuses you?',
-    codeTitle: 'Class code', codeText: 'Your teacher gives you this. It turns on exercises about your topic and AI corrections. Your answers are sent to OpenAI to be corrected.',
-    codeSave: 'Turn on', codeOn: 'AI exercises are on.', codeBad: 'That code is not right. Ask your teacher for it.',
+    aiNote: 'Exercises and corrections use AI. Your topic and your answers are sent to OpenAI.',
     edit: 'Change my details', install: 'Install on this phone', ios: 'To install: tap Share, then "Add to Home Screen".',
     of: (a, b) => `${a} of ${b}`, stop: 'Finish',
     fix: 'Fix the mistake', say: 'Say it in Spanish', openQ: 'Answer in a sentence or two',
@@ -59,7 +59,6 @@ const store = {
 };
 let me = store.get('me', null);          // { name, learning, level, topic }
 let again = store.get('again', []);      // exercises to repeat, each with .mine and .learning
-let code = store.get('code', '');
 let config = { ai: false, whatsapp: '', teacher: '' };
 let session = null;
 let ticker = null;
@@ -69,7 +68,7 @@ const app = document.getElementById('app');
 const $ = sel => app.querySelector(sel);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const w = () => WORDS[(me?.learning || 'en') === 'es' ? 'en' : 'es'];
-const aiOn = () => config.ai && Boolean(code);
+const aiOn = () => config.ai;
 
 function show(html, cover = false) {
   clearInterval(ticker);
@@ -94,7 +93,7 @@ async function api(body) {
   const res = await fetch('/api/coach', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code, learning: me.learning, level: me.level, ...body }),
+    body: JSON.stringify({ learning: me.learning, level: me.level, ...body }),
   });
   if (!res.ok) throw Object.assign(new Error('api'), { status: res.status });
   return res.json();
@@ -168,7 +167,7 @@ function cover() {
         <label for="name">${t.name}</label>
         <input id="name" name="name" type="text" maxlength="40" required value="${esc(v.name)}">
         <label for="level">${t.level}</label>
-        <select id="level" name="level">${['beginner', 'intermediate', 'advanced'].map(l =>
+        <select id="level" name="level">${['absolute', 'beginner', 'intermediate', 'advanced'].map(l =>
           `<option value="${l}" ${v.level === l ? 'selected' : ''}>${t[l]}</option>`).join('')}</select>
         <label for="topic">${t.topic}</label>
         <input id="topic" name="topic" type="text" maxlength="100" placeholder="${t.topicHint}" value="${esc(v.topic)}">
@@ -199,13 +198,14 @@ function cover() {
 const mistakes = () => again.filter(x => x.learning === me.learning);
 
 function home() {
-  const t = w(), list = mistakes();
+  const t = w(), words = me.level === 'absolute', list = words ? [] : mistakes();
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const ios = /iphone|ipad/i.test(navigator.userAgent);
   show(`
     <h1>${esc(t.hello(me.name))}</h1>
-    <p class="gap">${t.intro}</p>
-    <button class="btn gap" id="start">${t.start}</button>
+    <p class="gap">${words ? t.introWords : t.intro}</p>
+    ${words ? '<div id="lessons"></div>' : `<button class="btn gap" id="start">${t.start}</button>
+      ${aiOn() ? `<p class="soft gap">${t.aiNote}</p>` : ''}`}
     ${list.length ? `<section><h2>${t.again}</h2><p class="soft">${t.againHint}</p>
       <ul class="lines gap">${list.slice(0, 5).map(x =>
         `<li>${x.mine ? `<s>${esc(x.mine)}</s>` : ''}<b>${esc(x.answers[0])}</b></li>`).join('')}</ul></section>` : ''}
@@ -214,15 +214,11 @@ function home() {
       <textarea class="paper short" id="question" maxlength="500" aria-label="${t.question}" placeholder="${t.askHint}"></textarea>
       <button class="btn plain gap" id="ask">${config.whatsapp ? t.whatsapp : t.share}</button>
     </section>
-    ${config.ai ? `<section><h2>${t.codeTitle}</h2>${code ? `<p>${t.codeOn}</p>` : `
-      <p class="soft">${t.codeText}</p>
-      <form class="row gap" id="code"><input type="text" maxlength="60" autocapitalize="off" autocomplete="off" aria-label="${t.codeTitle}">
-      <button class="link">${t.codeSave}</button></form>`}</section>` : ''}
     <section>
       ${standalone ? '' : installEvent ? `<button class="btn plain" id="install">${t.install}</button>` : ios ? `<p class="soft">${t.ios}</p>` : ''}
       <button class="link" id="edit">${t.edit}</button>
     </section>`);
-  $('#start').onclick = startSession;
+  if (words) drawLessons($('#lessons'), me.learning); else $('#start').onclick = startSession;
   $('#edit').onclick = cover;
   $('#ask').onclick = () => {
     const q = $('#question').value.trim();
@@ -230,17 +226,6 @@ function home() {
     send(q, []);
   };
   if ($('#install')) $('#install').onclick = async () => { installEvent.prompt(); installEvent = null; home(); };
-  if ($('#code')) $('#code').onsubmit = async e => {
-    e.preventDefault();
-    const typed = $('#code input').value.trim();
-    if (!typed) return;
-    try {
-      await api({ action: 'code', code: typed });
-      code = typed;
-      store.set('code', code);
-      home();
-    } catch (err) { toast(err.status === 401 ? t.codeBad : t.fallback); }
-  };
 }
 
 /* ---------- Five minutes ---------- */
@@ -266,7 +251,7 @@ async function startSession() {
     try {
       const weak = mistakes().map(x => `${x.mine || x.text} -> ${x.answers[0]}`);
       list = (await api({ action: 'session', topic: me.topic, weak })).exercises;
-    } catch (err) { aiFailed(err); }
+    } catch { toast(t.fallback); }
   }
   list ||= builtIn();
   const back = mistakes()[0];                 // one old mistake comes back first
@@ -274,10 +259,6 @@ async function startSession() {
   store.set('seen', [...store.get('seen', []), ...list.map(x => x.text)].slice(-60));
   session = { list, at: 0, results: [], ends: Date.now() + 5 * 60 * 1000, warned: false };
   exercise();
-}
-
-function aiFailed(err) {
-  if (err.status === 401) { code = ''; store.set('code', ''); toast(w().codeBad); } else toast(w().fallback);
 }
 
 const clockBar = () => `
@@ -328,7 +309,7 @@ function exercise() {
       try {
         const r = await api({ action: 'check', type: ex.type, prompt: ex.text, expected: ex.answers[0] || '', answer: mine });
         result = { status: r.correct ? 'right' : 'wrong', right: r.correct ? mine : r.corrected, why: r.why };
-      } catch (err) { aiFailed(err); }
+      } catch { toast(t.fallback); }
       if (session !== at || !box.isConnected) return; // the student finished early
     }
     feedback(ex, mine, result);
@@ -443,6 +424,11 @@ window.addEventListener('beforeinstallprompt', e => {
 });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
+setup({
+  app, show, home, store,
+  canExplain: aiOn,
+  explain: async word => (await api({ action: 'explain', word })).text,
+});
 if (me) home(); else cover();
 fetch('/api/coach').then(r => r.json()).then(c => {
   config = { ...config, ...c };

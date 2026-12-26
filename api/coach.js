@@ -2,16 +2,24 @@
 //
 // Settings in Vercel (Project > Settings > Environment Variables):
 //   OPENAI_API_KEY    your key
-//   CLASS_CODE        a word you give your students; AI stays off without it
 //   TEACHER_WHATSAPP  your number, digits only with country code, e.g. 5989xxxxxxx
 //   TEACHER_NAME      optional, shown to students
+//
+// There is no class code, so anyone with the link can use the AI. The limits below
+// slow people down, but the real protection is a monthly budget in your OpenAI account.
+
+import { ALL_WORDS } from '../public/lesson.js';
 
 const MODEL = 'gpt-6-luna';
 const LANG = { en: 'English', es: 'Spanish' };
 const LEVELS = ['beginner', 'intermediate', 'advanced'];
 const LIMIT = 40;                  // AI requests per visitor...
 const WINDOW = 10 * 60 * 1000;     // ...every ten minutes
+const DAY = 24 * 60 * 60 * 1000;
+const DAY_LIMIT = 100;             // AI requests per visitor in one day
+const DAY_TOTAL = 500;             // AI requests from everybody in one day
 const visits = new Map();
+let today = { day: 0, total: 0 };
 
 const text = (v, max) => (typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, max);
 const str = { type: 'string' };
@@ -31,11 +39,12 @@ const SESSION = object({
   },
 });
 const CHECK = object({ correct: { type: 'boolean' }, corrected: str, why: str });
+const EXPLAIN = object({ text: str });
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  const { OPENAI_API_KEY: key, CLASS_CODE: code } = process.env;
-  const ai = Boolean(key && code);
+  const { OPENAI_API_KEY: key } = process.env;
+  const ai = Boolean(key);
 
   if (req.method === 'GET') {
     return res.status(200).json({
@@ -49,11 +58,6 @@ export default async function handler(req, res) {
   if (tooMany(req)) return res.status(429).json({ error: 'slow_down' });
 
   const b = req.body && typeof req.body === 'object' ? req.body : {};
-  if (text(b.code, 60).toLowerCase() !== code.trim().toLowerCase()) {
-    return res.status(401).json({ error: 'code' });
-  }
-  if (b.action === 'code') return res.status(200).json({ ok: true });
-
   const learning = b.learning === 'es' ? 'es' : 'en';
   const target = LANG[learning];
   const native = LANG[learning === 'es' ? 'en' : 'es'];
@@ -96,6 +100,23 @@ export default async function handler(req, res) {
         });
       return res.status(200).json(out);
     }
+
+    // "Explain this word" in the absolute beginner lessons. Only words from
+    // words.js are accepted, so it cannot be used to ask for anything else.
+    if (b.action === 'explain') {
+      const word = ALL_WORDS.find(x => x.id === b.word);
+      if (!word) return res.status(400).json({ error: 'word' });
+      const from = learning === 'es' ? 'en' : 'es';
+      const out = await ask(key, 120, 'explain', EXPLAIN,
+        `You help an absolute beginner who speaks ${native} and is learning ${target}. ` +
+        `The lesson topic is "${word.topic.en}". Explain the ${target} word in ${native}. ` +
+        'Use at most 2 short sentences and very simple words. No grammar terms.',
+        { word: word[learning], meaning: word[from] });
+      // Keep only 2 sentences, even if the AI wrote more
+      const short = (out.text.match(/[^.!?]+[.!?]*/g) || []).slice(0, 2).join('').trim();
+      if (!short) throw new Error('Empty explanation');
+      return res.status(200).json({ text: short });
+    }
     return res.status(400).json({ error: 'action' });
   } catch (err) {
     console.error(err.message);
@@ -123,13 +144,19 @@ async function ask(key, maxTokens, name, schema, system, data) {
   return JSON.parse((await r.json()).choices[0].message.content);
 }
 
-// Kept in memory, so it is a speed bump rather than a wall. CLASS_CODE is the real gate.
+// Kept in memory, and Vercel can run several copies or restart them, so this is a
+// speed bump rather than a wall. The OpenAI budget is the real limit.
 function tooMany(req) {
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0];
   const now = Date.now();
+  const day = Math.floor(now / DAY);
+  if (today.day !== day) today = { day, total: 0 };
   if (visits.size > 5000) visits.clear();
-  const recent = (visits.get(ip) || []).filter(t => now - t < WINDOW);
+  const recent = (visits.get(ip) || []).filter(t => now - t < DAY);
+  const justNow = recent.filter(t => now - t < WINDOW).length;
+  if (justNow >= LIMIT || recent.length >= DAY_LIMIT || today.total >= DAY_TOTAL) return true;
+  today.total++;
   recent.push(now);
   visits.set(ip, recent);
-  return recent.length > LIMIT;
+  return false;
 }

@@ -1,6 +1,6 @@
 // Network first, so updates show up right away. The cache is the offline copy.
-const CACHE = 'fmt-2';
-const FILES = ['/', '/style.css', '/app.js', '/exercises.js', '/manifest.webmanifest', '/icon-192.png'];
+const CACHE = 'fmt-3';
+const FILES = ['/', '/style.css', '/app.js', '/exercises.js', '/words.js', '/lesson.js', '/starter.js', '/manifest.webmanifest', '/icon-192.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

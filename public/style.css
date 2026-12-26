@@ -123,3 +123,32 @@ textarea.short { height: calc(var(--line) * 2 + 1px); }
 }
 #toast.show { visibility: visible; }
 @media (prefers-reduced-motion: reduce) { .tick path { animation: none; } }
+
+/* Absolute beginner lessons: one word at a time */
+.pair { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .75rem; }
+.pair .btn { flex: 1 1 8rem; width: auto; }
+.section { margin-top: 2.25rem; }
+.topic { margin-top: 1.5rem; }
+.progress { flex: 1; height: 8px; background: var(--rule); }
+.progress i { display: block; height: 100%; background: var(--cover); }
+.word { display: grid; justify-items: center; gap: .5rem; padding: 1rem 0 1.25rem; text-align: center; overflow-wrap: anywhere; }
+.word h1, .big { font-size: 2rem; line-height: 1.2; font-weight: 800; }
+.big:empty { display: none; }
+.meaning { font-size: 1.35rem; }
+.word > .emoji { font-size: 3.5rem; line-height: 1.2; }
+.swatch { flex: none; width: 1.5rem; height: 1.5rem; border: 1px solid var(--soft); border-radius: 4px; }
+.word > .swatch { width: 4.5rem; height: 4.5rem; }
+.play { width: 5.5rem; min-height: 5.5rem; font-size: 2rem; }
+.board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; margin-top: 1.25rem; }
+.options { display: grid; gap: .6rem; align-content: start; }
+.option {
+  display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; min-height: 3.25rem;
+  padding: .5rem; border: 2px solid var(--rule); border-radius: 4px; background: var(--page); font-weight: 600;
+}
+.option span { min-width: 0; overflow-wrap: anywhere; }
+.option:disabled { cursor: default; color: var(--soft); }
+.option.picked { border-color: var(--cover); background: #e9f0fc; }
+.option.good { border-color: #23733a; background: #e8f5ec; color: var(--ink); }
+.option.missed { border-color: var(--pencil); background: #fff7dd; color: var(--ink); }
+.almost { padding: .9rem; border-left: 4px solid var(--pencil); background: #fff7dd; }
+.almost .right { margin: .25rem 0; }
