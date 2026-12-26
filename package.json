@@ -1,5 +1,9 @@
 {
   "name": "five-minute-teacher",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "try-ai": "node --env-file-if-exists=.env tools/try-ai.js"
+  }
 }

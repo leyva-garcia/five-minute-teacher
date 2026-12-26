@@ -1,7 +1,7 @@
 {
   "name": "Five Minute Teacher",
   "short_name": "5 Min Teacher",
-  "description": "Practice English or Spanish with AI. Get coached by a real teacher.",
+  "description": "Practice English or Spanish with short lessons. Get coached by a real teacher.",
   "id": "/",
   "start_url": "/",
   "display": "standalone",
